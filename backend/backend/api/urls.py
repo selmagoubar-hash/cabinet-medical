@@ -3,6 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.routers import DefaultRouter
 from rest_framework.authtoken.views import obtain_auth_token
 from consultations.api.views import ConsultationViewSet, MedicamentViewSet
+from consultations.api.chatbot_views import ChatbotAdviceAPIView, ChatbotAskAPIView
 from patients.api.views import PatientViewSet
 from appointments.api.views import RendezVousViewSet
 from appointments.api.serializers import DisponibiliteSerializer
@@ -28,7 +29,7 @@ class DisponibiliteViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
 router = DefaultRouter()
-router.register(r'consultations', ConsultationViewSet)
+router.register(r'consultations', ConsultationViewSet, basename='consultations')
 router.register(r'patients', PatientViewSet)
 router.register(r'medicaments', MedicamentViewSet)
 router.register(r'rendez-vous', RendezVousViewSet, basename='rendez-vous')
@@ -39,6 +40,8 @@ router.register(r'disponibilites', DisponibiliteViewSet, basename='disponibilite
 urlpatterns = [
     path('', include(router.urls)),
     path('dashboard/stats/', DashboardStatsAPIView.as_view(), name='dashboard_stats'),
+    path('chatbot/ask/', ChatbotAskAPIView.as_view(), name='chatbot_ask'),
+    path('chatbot/ordonnance/<int:ordonnance_id>/', ChatbotAdviceAPIView.as_view(), name='chatbot_ordonnance'),
     path('auth/register/', RegisterAPIView.as_view(), name='api_register'),
     path('auth/login/', LoginAPIView.as_view(), name='api_login'),
     path('auth/profile/', UserProfileAPIView.as_view(), name='api_profile'),

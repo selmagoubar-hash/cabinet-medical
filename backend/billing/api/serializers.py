@@ -11,11 +11,12 @@ class PaiementSerializer(serializers.ModelSerializer):
 
 class FactureSerializer(serializers.ModelSerializer):
     patient_nom = serializers.SerializerMethodField()
+    status = serializers.CharField(read_only=True)
     paiements = PaiementSerializer(many=True, read_only=True)
 
     class Meta:
         model = Facture
-        fields = ['id', 'patient', 'patient_nom', 'montant_total', 'statut', 'date_emission', 'paiements']
+        fields = ['id', 'patient', 'patient_nom', 'montant_total', 'statut', 'status', 'date_emission', 'paiements']
 
     def get_patient_nom(self, obj):
         return str(obj.patient)

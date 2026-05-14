@@ -1,74 +1,75 @@
-from rest_framework import viewsets, permissions, status
+import logging
+
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+
 from appointments.models import RendezVous
+from appointments.scheduling_service import auto_schedule, get_available_slots, suggest_best_slots
 from appointments.serializers import RendezVousSerializer
-from appointments.scheduling_service import get_available_slots, suggest_best_slots, auto_schedule
-from appointments.services import send_appointment_confirmation_email, send_appointment_cancellation_email
+from appointments.services import send_appointment_cancellation_email, send_appointment_confirmation_email
+from users.permissions import IsOwnerOrStaff
+
+logger = logging.getLogger(__name__)
 
 
 class RendezVousViewSet(viewsets.ModelViewSet):
     serializer_class = RendezVousSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
 
     def get_queryset(self):
         user = self.request.user
-        queryset = RendezVous.objects.select_related('patient', 'medecin').order_by('date_heure')
+        queryset = RendezVous.objects.select_related(
+            'patient',
+            'patient__user',
+            'medecin',
+        ).order_by('date_heure')
+
+        if user.is_staff or user.role in {'admin', 'secretaire'}:
+            return queryset
         if user.role == 'medecin':
             return queryset.filter(medecin=user)
         if user.role == 'patient' and hasattr(user, 'patient_profile'):
             return queryset.filter(patient=user.patient_profile)
-        return queryset
+        return queryset.none()
 
     @action(detail=True, methods=['post'], url_path='confirm')
-    def confirm_rendezvous(self, request, pk=None):
-        """Confirmer un rendez-vous (POST /api/rendez-vous/{id}/confirm/)"""
+    def confirm(self, request, pk=None):
+        rendezvous = self.get_object()
+        rendezvous.statut = 'planifie'
+        rendezvous.save(update_fields=['statut'])
+
         try:
-            rendezvous = self.get_object()
-            rendezvous.statut = 'planifie'
-            rendezvous.save(update_fields=['statut'])
-            
-            # Envoyer un email de confirmation
-            try:
-                send_appointment_confirmation_email(rendezvous)
-            except Exception as e:
-                print(f"Erreur envoi email: {e}")
-            
-            return Response({
-                'status': 'success',
-                'message': 'Rendez-vous confirmé',
-                'rendezvous': self.get_serializer(rendezvous).data
-            }, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({
-                'status': 'error',
-                'message': str(e)
-            }, status=status.HTTP_400_BAD_REQUEST)
+            send_appointment_confirmation_email(rendezvous)
+        except Exception:
+            logger.exception('appointment_confirmation_email_failed', extra={'appointment_id': rendezvous.id})
+
+        logger.info('appointment_confirmed', extra={'appointment_id': rendezvous.id, 'user_id': request.user.id})
+        return Response({
+            'success': True,
+            'message': 'Rendez-vous confirmé',
+            'status': 'confirmed',
+            'rendezvous': self.get_serializer(rendezvous).data,
+        }, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='cancel')
-    def cancel_rendezvous(self, request, pk=None):
-        """Annuler un rendez-vous (POST /api/rendez-vous/{id}/cancel/)"""
+    def cancel(self, request, pk=None):
+        rendezvous = self.get_object()
+        rendezvous.statut = 'annule'
+        rendezvous.save(update_fields=['statut'])
+
         try:
-            rendezvous = self.get_object()
-            rendezvous.statut = 'annule'
-            rendezvous.save(update_fields=['statut'])
-            
-            # Envoyer un email d'annulation
-            try:
-                send_appointment_cancellation_email(rendezvous)
-            except Exception as e:
-                print(f"Erreur envoi email: {e}")
-            
-            return Response({
-                'status': 'success',
-                'message': 'Rendez-vous annulé',
-                'rendezvous': self.get_serializer(rendezvous).data
-            }, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({
-                'status': 'error',
-                'message': str(e)
-            }, status=status.HTTP_400_BAD_REQUEST)
+            send_appointment_cancellation_email(rendezvous)
+        except Exception:
+            logger.exception('appointment_cancellation_email_failed', extra={'appointment_id': rendezvous.id})
+
+        logger.info('appointment_cancelled', extra={'appointment_id': rendezvous.id, 'user_id': request.user.id})
+        return Response({
+            'success': True,
+            'message': 'Rendez-vous annulé',
+            'status': 'cancelled',
+            'rendezvous': self.get_serializer(rendezvous).data,
+        }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['get'], url_path='available-slots')
     def available_slots(self, request):
@@ -79,8 +80,12 @@ class RendezVousViewSet(viewsets.ModelViewSet):
                 {'detail': 'medecin and date query parameters are required.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        slots = get_available_slots(medecin_id, date_value)
-        suggestions = suggest_best_slots(medecin_id, date_value)
+        try:
+            slots = get_available_slots(medecin_id, date_value)
+            suggestions = suggest_best_slots(medecin_id, date_value)
+        except Exception as exc:
+            logger.exception('available_slots_failed')
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'slots': slots, 'suggestions': suggestions})
 
     @action(detail=False, methods=['post'], url_path='auto-schedule')
@@ -107,10 +112,10 @@ class RendezVousViewSet(viewsets.ModelViewSet):
                 {'detail': 'Aucun créneau disponible pour cette date.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        
+
         try:
             send_appointment_confirmation_email(rendezvous)
         except Exception:
-            pass
-            
+            logger.exception('auto_schedule_email_failed', extra={'appointment_id': rendezvous.id})
+
         return Response(self.get_serializer(rendezvous).data, status=status.HTTP_201_CREATED)

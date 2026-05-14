@@ -118,8 +118,10 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://localhost:3001",
+    "http://localhost:5173",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
+    "http://127.0.0.1:5173",
 ]
 
 CORS_ALLOW_METHODS = [
@@ -165,9 +167,20 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.TokenAuthentication',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
 }
 # backend/settings.py
 APPEND_SLASH = False
+
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_TASK_ALWAYS_EAGER = os.getenv('CELERY_TASK_ALWAYS_EAGER', 'false').lower() == 'true'
+
+FIREBASE_CREDENTIALS_PATH = os.getenv('FIREBASE_CREDENTIALS_PATH', '')
+FCM_SERVER_KEY = os.getenv('FCM_SERVER_KEY', '')
+SMS_PROVIDER_URL = os.getenv('SMS_PROVIDER_URL', '')
+SMS_PROVIDER_TOKEN = os.getenv('SMS_PROVIDER_TOKEN', '')
 
 # Sécurité production: activer HTTPS/HSTS lorsque DJANGO_SECURE_SSL=true.
 SECURE_SSL_REDIRECT = os.getenv('DJANGO_SECURE_SSL', 'false').lower() == 'true'

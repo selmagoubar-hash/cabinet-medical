@@ -1,45 +1,84 @@
-# dashboard/services.py
-from django.db.models import Sum
+from datetime import timedelta
+
+from django.db.models import Count, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
-from patients.models import Patient
+
 from appointments.models import RendezVous
 from billing.models import Facture
+from consultations.models import Consultation
+from patients.models import Patient
 
 
-def get_dashboard_stats():
+def get_dashboard_stats(user=None):
     now = timezone.now()
-    debut_mois = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    
-    # Patients
-    nb_patients = Patient.objects.count()
-    nouveaux_patients_mois = Patient.objects.filter(created_at__gte=debut_mois).count()
-    
-    # Consultations
-    consultations_terminees = RendezVous.objects.filter(statut='termine').count()
-    consultations_mois = RendezVous.objects.filter(statut='termine', date_heure__gte=debut_mois).count()
-    
-    # Revenus
-    revenus = Facture.objects.filter(statut='payee').aggregate(total=Sum('montant_total'))['total'] or 0
-    revenus_mois = Facture.objects.filter(statut='payee', date_emission__gte=debut_mois).aggregate(total=Sum('montant_total'))['total'] or 0
-    
-    # Factures en attente
-    factures_attente = Facture.objects.filter(statut='en_attente').count()
-    
-    # Taux d'occupation (simulé)
-    total_rdv_mois = RendezVous.objects.filter(date_heure__gte=debut_mois).count()
-    taux_occupation = min(100, int((consultations_mois / max(total_rdv_mois, 1)) * 100)) if total_rdv_mois > 0 else 0
-    
-    # Objectif mensuel (ex: 1 million FCFA)
-    objectif_mensuel = min(100, int((revenus_mois / 1000000) * 100)) if revenus_mois else 0
-    
+    today = now.date()
+    start_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start_12_months = now - timedelta(days=365)
+
+    appointments = RendezVous.objects.select_related('patient', 'medecin')
+    consultations = Consultation.objects.select_related('patient', 'medecin')
+    invoices = Facture.objects.select_related('patient')
+
+    if user and getattr(user, 'role', None) == 'medecin':
+        appointments = appointments.filter(medecin=user)
+        consultations = consultations.filter(medecin=user)
+        invoices = invoices.filter(patient__rendezvous__medecin=user).distinct()
+        patients = Patient.objects.filter(rendezvous__medecin=user).distinct()
+    elif user and getattr(user, 'role', None) == 'patient' and hasattr(user, 'patient_profile'):
+        appointments = appointments.filter(patient=user.patient_profile)
+        consultations = consultations.filter(patient=user.patient_profile)
+        invoices = invoices.filter(patient=user.patient_profile)
+        patients = Patient.objects.filter(pk=user.patient_profile.pk)
+    else:
+        patients = Patient.objects.all()
+
+    paid_invoices = invoices.filter(statut__in=['payee', 'paid'])
+
+    monthly_revenues = paid_invoices.filter(date_emission__gte=start_12_months.date()).annotate(
+        month=TruncMonth('date_emission'),
+    ).values('month').annotate(total=Sum('montant_total')).order_by('month')
+
+    appointments_by_month = appointments.filter(date_heure__gte=start_12_months).annotate(
+        month=TruncMonth('date_heure'),
+    ).values('month').annotate(total=Count('id')).order_by('month')
+
+    stats_by_doctor = consultations.values(
+        'medecin__id',
+        'medecin__first_name',
+        'medecin__last_name',
+        'medecin__username',
+    ).annotate(
+        consultations=Count('id'),
+        patients=Count('patient', distinct=True),
+    ).order_by('-consultations')[:10]
+
     return {
-        'nombre_patients': nb_patients,
-        'nouveaux_patients_mois': nouveaux_patients_mois,
-        'nombre_consultations_terminees': consultations_terminees,
-        'consultations_mois': consultations_mois,
-        'revenus_totaux': revenus,
-        'revenus_mois': revenus_mois,
-        'factures_en_attente': factures_attente,
-        'taux_occupation': taux_occupation,
-        'objectif_mensuel': objectif_mensuel,
+        'nombre_patients': patients.count(),
+        'nouveaux_patients_mois': patients.filter(created_at__gte=start_month).count(),
+        'nombre_consultations': consultations.count(),
+        'consultations_mois': consultations.filter(date__gte=start_month).count(),
+        'nombre_rendezvous': appointments.count(),
+        'rendezvous_aujourdhui': appointments.filter(date_heure__date=today).count(),
+        'revenus_totaux': float(paid_invoices.aggregate(total=Sum('montant_total'))['total'] or 0),
+        'revenus_mois': float(paid_invoices.filter(date_emission__gte=start_month.date()).aggregate(total=Sum('montant_total'))['total'] or 0),
+        'factures_en_attente': invoices.filter(statut__in=['en_attente', 'pending']).count(),
+        'stats_par_mois': {
+            'revenus': [{'month': item['month'].strftime('%Y-%m'), 'total': float(item['total'] or 0)} for item in monthly_revenues],
+            'rendezvous': [{'month': item['month'].strftime('%Y-%m'), 'total': item['total']} for item in appointments_by_month],
+        },
+        'stats_par_medecin': [
+            {
+                'id': item['medecin__id'],
+                'name': _doctor_name(item),
+                'consultations': item['consultations'],
+                'patients': item['patients'],
+            }
+            for item in stats_by_doctor
+        ],
     }
+
+
+def _doctor_name(item):
+    full_name = f"{item['medecin__first_name']} {item['medecin__last_name']}".strip()
+    return f"Dr. {full_name}" if full_name else item['medecin__username']
