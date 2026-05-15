@@ -27,14 +27,22 @@ export const AuthProvider = ({ children }) => {
     return payload.user;
   };
 
-  const register = async (values) => {
+  // AuthContext.js - Modifie la fonction register
+
+const register = async (values) => {
+  try {
+    console.log("📤 Tentative d'inscription avec:", { email: values.email, username: values.username });
     const payload = await api.auth.register(values);
+    console.log("✅ Inscription réussie:", payload);
     await storageService.setToken(payload.token);
     await api.persistUser(payload.user);
     setUser(payload.user);
     return payload.user;
-  };
-
+  } catch (error) {
+    console.log("❌ Erreur dans register():", error.response?.data);
+    throw error; // ← Important: relance l'erreur
+  }
+};
   const signOut = async () => {
     await storageService.clearSession();
     setUser(null);

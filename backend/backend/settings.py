@@ -16,7 +16,12 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-uwa!57d*eagnb$&mk88
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DJANGO_DEBUG', 'true').lower() == 'true'
 
-ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '192.168.11.109',  # Ton IP Expo
+    '10.0.2.2',        # Pour Android Emulator
+]
 
 # Application definition
 INSTALLED_APPS = [
