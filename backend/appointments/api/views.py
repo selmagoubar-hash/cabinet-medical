@@ -1,12 +1,13 @@
+from django.utils import timezone
 import logging
 
-from rest_framework import permissions, status, viewsets
+from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from appointments.models import RendezVous
+from appointments.models import RendezVous, Traitement
 from appointments.scheduling_service import auto_schedule, get_available_slots, suggest_best_slots
-from appointments.serializers import RendezVousSerializer
+from appointments.serializers import PatientPastAppointmentSerializer, RendezVousSerializer, TraitementSerializer
 from appointments.services import send_appointment_cancellation_email, send_appointment_confirmation_email
 from users.permissions import IsOwnerOrStaff
 
@@ -119,3 +120,63 @@ class RendezVousViewSet(viewsets.ModelViewSet):
             logger.exception('auto_schedule_email_failed', extra={'appointment_id': rendezvous.id})
 
         return Response(self.get_serializer(rendezvous).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'], url_path='upcoming')
+    def upcoming(self, request):
+        user = request.user
+        now = timezone.now()
+        
+        if user.role == 'admin':
+            # L'admin peut voir tous les prochains rendez-vous (utile pour le monitoring)
+            upcoming = RendezVous.objects.filter(
+                date_heure__gte=now,
+                statut__in=['planifie', 'confirmed', 'pending']
+            ).order_by('date_heure')[:10]
+        elif hasattr(user, 'patient_profile'):
+            upcoming = RendezVous.objects.filter(
+                patient=user.patient_profile,
+                date_heure__gte=now,
+                statut__in=['planifie', 'confirmed', 'pending']
+            ).order_by('date_heure')[:5]
+        else:
+            return Response({'detail': 'Accès refusé : Profil patient non trouvé'}, status=status.HTTP_403_FORBIDDEN)
+        
+        return Response(self.get_serializer(upcoming, many=True).data)
+
+    @action(detail=False, methods=['get'], url_path='past')
+    def past(self, request):
+        user = request.user
+        now = timezone.now()
+
+        if user.role == 'admin':
+            queryset = RendezVous.objects.select_related('patient', 'medecin').filter(
+                date_heure__lt=now,
+            ).order_by('-date_heure')
+        elif hasattr(user, 'patient_profile'):
+            queryset = RendezVous.objects.select_related('patient', 'medecin').filter(
+                patient=user.patient_profile,
+                date_heure__lt=now,
+            ).order_by('-date_heure')
+        else:
+            return Response(
+                {'detail': 'Accès refusé : profil patient non trouvé'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = PatientPastAppointmentSerializer(queryset, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class PatientTraitementListAPIView(generics.ListAPIView):
+    serializer_class = TraitementSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Traitement.objects.select_related('patient', 'patient__user').filter(actif=True)
+
+        if user.is_staff or user.role in {'admin', 'secretaire'}:
+            return queryset
+        if hasattr(user, 'patient_profile'):
+            return queryset.filter(patient=user.patient_profile)
+        return queryset.none()

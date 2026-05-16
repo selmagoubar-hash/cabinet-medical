@@ -4,7 +4,7 @@ import { requestPushPermission, sendEmailReminder, sendSmsReminder } from '../se
 
 export const useNotifications = () => {
   const [loading, setLoading] = useState(false);
-  const [permission, setPermission] = useState(Notification?.permission || 'default');
+  const [permission, setPermission] = useState(() => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission));
 
   const enablePush = useCallback(async () => {
     setLoading(true);

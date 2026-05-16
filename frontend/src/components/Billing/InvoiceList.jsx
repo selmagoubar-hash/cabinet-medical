@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, RefreshCw } from 'lucide-react';
+import { CreditCard, RefreshCw, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { billingApi } from '../../services/api';
 import { INVOICE_STATUS_LABELS } from '../../utils/constants';
 import Button from '../UI/Button';
 import LoadingSpinner from '../UI/LoadingSpinner';
+import { useAuth } from '../../contexts/AuthContext';
 
 const unwrap = (response) => response.data?.results || response.data || [];
 
 export default function InvoiceList() {
+  const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState(null);
   const [error, setError] = useState('');
+
+  const isSecretary = user?.role === 'SECRETARY';
 
   const load = async () => {
     setLoading(true);
@@ -32,6 +36,10 @@ export default function InvoiceList() {
   }, []);
 
   const payInvoice = async (invoice) => {
+    if (isSecretary) {
+      toast.error("Vous n'avez pas la permission d'encaisser des paiements.");
+      return;
+    }
     setPayingId(invoice.id);
     try {
       await billingApi.pay(invoice.id, { montant_paye: invoice.montant_total });
@@ -49,7 +57,9 @@ export default function InvoiceList() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="doc-page-title">Facturation</h1>
-          <p className="mt-2 text-sm text-text-secondary">Factures filtrées par rôle et statut mis à jour après paiement.</p>
+          <p className="mt-2 text-sm text-text-secondary">
+            {isSecretary ? 'Consultation des honoraires (Lecture seule)' : 'Gestion des factures et encaissements.'}
+          </p>
         </div>
         <Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />Actualiser</Button>
       </div>
@@ -69,13 +79,19 @@ export default function InvoiceList() {
               <span className={isPaid ? 'font-semibold text-success' : 'font-semibold text-warning'}>
                 {INVOICE_STATUS_LABELS[status] || status}
               </span>
-              <Button disabled={isPaid || payingId === invoice.id} onClick={() => payInvoice(invoice)}>
-                <CreditCard className="h-4 w-4" />Payer
-              </Button>
+              {!isSecretary ? (
+                <Button disabled={isPaid || payingId === invoice.id} onClick={() => payInvoice(invoice)}>
+                  <CreditCard className="h-4 w-4" />Payer
+                </Button>
+              ) : (
+                <Button variant="outline" className="opacity-50 cursor-not-allowed">
+                  <FileText className="h-4 w-4" />Détails
+                </Button>
+              )}
             </div>
           );
         })}
-        {!loading && invoices.length === 0 && <p className="p-5 text-sm text-text-secondary">Aucune facture.</p>}
+        {!loading && invoices.length === 0 && <p className="p-5 text-sm text-text-secondary text-center italic">Aucune facture trouvée.</p>}
       </div>
     </div>
   );

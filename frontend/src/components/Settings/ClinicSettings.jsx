@@ -1,11 +1,32 @@
-import React from 'react';
+import React, { useState } from 'react';
+import toast from 'react-hot-toast';
 import { Download, Save } from 'lucide-react';
 import Button from '../UI/Button';
 import FormInput from '../UI/FormInput';
 import FormSelect from '../UI/FormSelect';
 import { getAuditLog, logAction } from '../../utils/audit';
 
+const SETTINGS_KEY = 'clinic_settings';
+
 export default function ClinicSettings() {
+  const [settings, setSettings] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+    } catch {
+      return {};
+    }
+  });
+
+  const updateSetting = (key, value) => {
+    setSettings((current) => ({ ...current, [key]: value }));
+  };
+
+  const saveSettings = () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    logAction('CLINIC_SETTINGS_UPDATE', { keys: Object.keys(settings) });
+    toast.success('Paramètres du cabinet enregistrés');
+  };
+
   const exportAudit = () => {
     logAction('EXPORT_DATA', { scope: 'audit_log' });
     const blob = new Blob([JSON.stringify(getAuditLog(), null, 2)], { type: 'application/json' });
@@ -26,19 +47,20 @@ export default function ClinicSettings() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="care-card grid gap-4 p-5">
           <h2 className="text-lg font-semibold text-text-primary">Clinique</h2>
-          <FormInput label="Nom" defaultValue="Cabinet Médical Docdially" />
-          <FormInput label="Adresse" defaultValue="Casablanca, Maroc" />
-          <FormInput label="Téléphone" defaultValue="0522441188" />
-          <Button><Save className="h-4 w-4" />Enregistrer</Button>
+          <FormInput label="Nom" value={settings.name || 'Cabinet Médical Docdially'} onChange={(event) => updateSetting('name', event.target.value)} />
+          <FormInput label="Adresse" value={settings.address || 'Casablanca, Maroc'} onChange={(event) => updateSetting('address', event.target.value)} />
+          <FormInput label="Téléphone" value={settings.phone || '0522441188'} onChange={(event) => updateSetting('phone', event.target.value)} />
+          <Button onClick={saveSettings}><Save className="h-4 w-4" />Enregistrer</Button>
         </section>
         <section className="care-card grid gap-4 p-5">
           <h2 className="text-lg font-semibold text-text-primary">Sécurité</h2>
-          <FormSelect label="Timeout de session" defaultValue="15">
+          <FormSelect label="Timeout de session" value={settings.timeout || '15'} onChange={(event) => updateSetting('timeout', event.target.value)}>
             <option value="10">10 minutes</option>
             <option value="15">15 minutes</option>
             <option value="30">30 minutes</option>
           </FormSelect>
-          <FormSelect label="Authentification renforcée" defaultValue="required">
+          <FormSelect label="Authentification renforcée" value={settings.twoFactor || 'optional'} onChange={(event) => updateSetting('twoFactor', event.target.value)}>
+            <option value="optional">2FA optionnel</option>
             <option value="required">Obligatoire pour les administrateurs</option>
             <option value="all">Obligatoire pour tous</option>
           </FormSelect>

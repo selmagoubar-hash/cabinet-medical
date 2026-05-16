@@ -30,3 +30,21 @@ class Patient(models.Model):
                 (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
             )
         return None
+
+
+class Traitement(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='traitements_patient')
+    nom_medicament = models.CharField(max_length=150)
+    posologie = models.CharField(max_length=255)
+    duree = models.CharField(max_length=120, blank=True)
+    instructions = models.TextField(blank=True)
+    rappel = models.TimeField(null=True, blank=True)
+    actif = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.nom_medicament} - {self.patient}"

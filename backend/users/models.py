@@ -4,14 +4,18 @@ from django.contrib.auth.models import AbstractUser
 class CustomUser(AbstractUser):
     ROLE_CHOICES = (
         ('admin', 'Administrateur'),
-        ('medecin', 'Médecin/Dentiste'),
+        ('medecin', 'Médecin'),
         ('secretaire', 'Secrétaire'),
         ('patient', 'Patient'),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='patient')
+    specialty = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=20, blank=True)
     address = models.TextField(blank=True)
+    photo = models.ImageField(upload_to='profiles/', blank=True, null=True)
 
+    def __str__(self):
+        return f"{self.username} ({self.get_role_display()})"
     # Redéfinir groups et user_permissions pour éviter les conflits
     groups = models.ManyToManyField(
         'auth.Group',

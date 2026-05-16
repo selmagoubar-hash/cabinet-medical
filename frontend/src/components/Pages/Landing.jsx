@@ -65,7 +65,7 @@ export default function Landing() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link to="/login" className="care-button-primary">Espace sécurisé</Link>
-              <Link to="/login" className="care-button-secondary">Prendre rendez-vous</Link>
+              <Link to="/register" className="care-button-secondary">Créer un compte</Link>
             </div>
 
             <div className="mt-10 grid max-w-2xl grid-cols-3 gap-3">

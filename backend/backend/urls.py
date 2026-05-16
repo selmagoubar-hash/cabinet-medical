@@ -1,43 +1,46 @@
-﻿"""
-URL configuration for backend project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.0/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
-# backend/urls.py
+# backend/backend/urls.py
+# pyrefly: ignore [missing-import]
 from django.contrib import admin
+# pyrefly: ignore [missing-import]
 from django.urls import include, path
+# pyrefly: ignore [missing-import]
 from django.conf import settings
+# pyrefly: ignore [missing-import]
 from django.conf.urls.static import static
+# pyrefly: ignore [missing-import]
 from django.views.generic import RedirectView
+# pyrefly: ignore [missing-import]
+from django.http import JsonResponse
+
+# Import direct des vues API depuis users.api
+from users.api.views import RegisterAPIView, LoginAPIView, UserProfileAPIView
+
+def api_root(request):
+    return JsonResponse({
+        'message': 'API Cabinet Médical',
+        'endpoints': {
+            'api/auth/register/': 'POST - Créer un compte',
+            'api/auth/login/': 'POST - Se connecter',
+            'api/auth/profile/': 'GET - Profil utilisateur',
+        }
+    })
 
 urlpatterns = [
-    path('accounts/login/', RedirectView.as_view(url='/login/', permanent=False)),  # Ajoutez cette ligne
+    # Redirections
+    path('accounts/login/', RedirectView.as_view(url='/login/', permanent=False)),
     path('accounts/', RedirectView.as_view(url='/login/', permanent=False)),
-    path('api/', include('backend.api.urls')),
+    
+    # Admin Django
     path('admin/', admin.site.urls),
     
-    # Dashboard (page d'accueil)
+    # ============ API REST (DRF) ============
+    path('api/', include('backend.api_urls')),
+    
+    # ============ Vues web ============
     path('', include('dashboard.urls')),
-    
-    # Consultations
     path('consultations/', include('consultations.urls')),
-    
-    # Patients
     path('patients/', include('patients.urls')),
-
     path('', include('users.urls')),
-
     path('appointments/', include('appointments.urls')),
     path('billing/', include('billing.urls')),
 ]

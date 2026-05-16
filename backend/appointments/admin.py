@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Disponibilite, RendezVous
+from .models import Disponibilite, RendezVous, Traitement
 
 @admin.register(RendezVous)
 class RendezVousAdmin(admin.ModelAdmin):
@@ -12,3 +12,10 @@ class RendezVousAdmin(admin.ModelAdmin):
 class DisponibiliteAdmin(admin.ModelAdmin):
     list_display = ('medecin', 'jour_semaine', 'heure_debut', 'heure_fin', 'duree_creneau', 'actif')
     list_filter = ('jour_semaine', 'actif', 'medecin')
+
+
+@admin.register(Traitement)
+class TraitementAdmin(admin.ModelAdmin):
+    list_display = ('patient', 'nom_medicament', 'posologie', 'duree', 'rappel', 'actif', 'created_at')
+    list_filter = ('actif', 'created_at')
+    search_fields = ('patient__first_name', 'patient__last_name', 'nom_medicament')

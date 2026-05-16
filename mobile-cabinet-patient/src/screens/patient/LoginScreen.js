@@ -3,13 +3,15 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } fro
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppTheme } from '../../contexts/ThemeContext';
+import { lightColors } from '../../utils/colors';
 import GradientButton from '../../components/ui/GradientButton';
 import ToastNotification from '../../components/ui/ToastNotification';
 import { validateLogin } from '../../utils/validation';
 
 export default function LoginScreen({ navigation }) {
   const { signIn } = useAuth();
-  const { colors } = useAppTheme();
+  const theme = useAppTheme();
+  const colors = theme?.colors || lightColors;
   const [values, setValues] = useState({ username: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');

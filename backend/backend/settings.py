@@ -16,11 +16,8 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-uwa!57d*eagnb$&mk88
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DJANGO_DEBUG', 'true').lower() == 'true'
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '192.168.11.109',  # Ton IP Expo
-    '10.0.2.2',        # Pour Android Emulator
+ALLOWED_HOSTS = [      # Android Emulator
+    '*',              # Pour développement
 ]
 
 # Application definition
@@ -38,7 +35,7 @@ INSTALLED_APPS = [
     'appointments.apps.AppointmentsConfig',
     'billing.apps.BillingConfig',
     'dashboard.apps.DashboardConfig',
-    'consultations',  
+    'consultations.apps.ConsultationsConfig',
     'crispy_forms',
     'crispy_bootstrap5', 
     'rest_framework',
@@ -123,10 +120,15 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://localhost:3001",
-    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+    "http://localhost:8081",
     "http://127.0.0.1:3000",
-    "http://127.0.0.1:3001",
     "http://127.0.0.1:5173",
+    "http://127.0.0.1:8081",
+    "http://192.168.30.99:8081",
+    "http://192.168.30.99:8000",
+    "exp://192.168.30.99:8081",
 ]
 
 CORS_ALLOW_METHODS = [
@@ -201,3 +203,12 @@ SECURE_HSTS_PRELOAD = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
+
+CSRF_TRUSTED_ORIGINS = [
+    'http://localhost:3000',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
+    'http://localhost:8081',
+    'http://127.0.0.1:8081',
+    'http://192.168.30.99:8081',
+]

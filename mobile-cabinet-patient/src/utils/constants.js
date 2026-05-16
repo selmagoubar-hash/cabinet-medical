@@ -1,12 +1,28 @@
 import Constants from 'expo-constants';
 
-export const API_BASE_URL =
+// ✅ Ajoute cette fonction
+const getApiUrl = () => {
+  // Récupère l'IP depuis l'URL d'Expo (ex: exp://192.168.30.99:8081)
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const ip = hostUri.split(':')[0];
+    return `http://${ip}:8000/api`;
+  }
+  // Fallback si pas d'IP trouvée
+  return 'http://localhost:8000/api';
+};
+
+// ✅ Log pour debug - Affiche l'URL utilisée
+console.log("🔧 IP détectée:", Constants.expoConfig?.hostUri);
+console.log("🔧 API_BASE_URL =", getApiUrl());
+
+export const API_BASE_URL = 
   Constants.expoConfig?.extra?.apiBaseUrl ||
   process.env.EXPO_PUBLIC_API_BASE_URL ||
-  'http://10.0.2.2:8000/api';
+  getApiUrl();
 
 export const STORAGE_KEYS = {
-  token: 'cabinet.token',
+  token: 'auth_token',
   user: 'cabinet.user',
   theme: 'cabinet.theme',
   language: 'cabinet.language',

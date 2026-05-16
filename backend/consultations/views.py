@@ -4,8 +4,10 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.db.models import Q
+from rest_framework import generics, permissions
 from .models import Consultation, Ordonnance, LigneOrdonnance
 from .forms import ConsultationForm, OrdonnanceForm, LigneOrdonnanceForm
+from .serializers import ConsultationSerializer
 from appointments.models import RendezVous
 
 
@@ -44,6 +46,21 @@ class ConsultationListView(LoginRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         context['title'] = 'Liste des consultations'
         return context
+
+
+class ConsultationListAPIView(generics.ListAPIView):
+    serializer_class = ConsultationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not hasattr(user, 'patient_profile'):
+            return Consultation.objects.none()
+        return (
+            Consultation.objects.select_related('rendezvous', 'medecin', 'patient')
+            .filter(patient=user.patient_profile)
+            .order_by('-date')
+        )
 
 
 class ConsultationDetailView(LoginRequiredMixin, DetailView):

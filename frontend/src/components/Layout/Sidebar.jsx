@@ -20,11 +20,11 @@ import { useAuth } from '../../contexts/AuthContext';
 const menuItems = [
   { path: '/admin', label: 'Accueil', icon: Home, roles: ['ADMIN', 'DOCTOR', 'SECRETARY'] },
   { path: '/agendas', label: 'Agendas', icon: CalendarDays, roles: ['ADMIN', 'DOCTOR', 'SECRETARY'] },
-  { path: '/rdv-en-ligne', label: 'Rendez-vous en ligne', icon: Video, roles: ['ADMIN', 'SECRETARY'] },
+  { path: '/rdv-en-ligne', label: 'Rendez-vous en ligne', icon: Video, roles: ['ADMIN'] },
   { path: '/patients', label: 'Patients', icon: Users, roles: ['ADMIN', 'DOCTOR', 'SECRETARY'] },
   { path: '/honoraires', label: 'Honoraires', icon: Euro, roles: ['ADMIN', 'SECRETARY'] },
   { path: '/abonnements', label: 'Abonnements', icon: CreditCard, roles: ['ADMIN'] },
-  { path: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard, roles: ['ADMIN', 'DOCTOR'] },
+  { path: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard, roles: ['DOCTOR'] },
   { path: '/utilisateurs', label: 'Utilisateurs', icon: ShieldCheck, roles: ['ADMIN'] },
   { path: '/roles', label: 'Rôles', icon: Tag, roles: ['ADMIN'] },
   { path: '/configuration', label: 'Configuration', icon: Settings, roles: ['ADMIN'] },

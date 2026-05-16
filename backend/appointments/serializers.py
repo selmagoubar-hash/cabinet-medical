@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
-from appointments.models import Disponibilite, RendezVous
+from appointments.models import Disponibilite, RendezVous, Traitement
 
 
 STATUS_API_TO_MODEL = {
@@ -81,6 +81,65 @@ class RendezVousSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Le patient et le médecin doivent être distincts.')
 
         return attrs
+
+
+class PatientPastAppointmentSerializer(serializers.ModelSerializer):
+    date = serializers.SerializerMethodField()
+    heure = serializers.SerializerMethodField()
+    medecin_nom = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RendezVous
+        fields = [
+            'id',
+            'date_heure',
+            'date',
+            'heure',
+            'medecin_nom',
+            'statut',
+            'status',
+            'motif',
+        ]
+
+    def get_date(self, obj):
+        return obj.date_heure.date().isoformat()
+
+    def get_heure(self, obj):
+        return obj.date_heure.strftime('%H:%M')
+
+    def get_medecin_nom(self, obj):
+        return f'Dr. {obj.medecin.get_full_name() or obj.medecin.username}'
+
+    def get_status(self, obj):
+        return STATUS_MODEL_TO_API.get(obj.statut, obj.statut)
+
+
+class AppointmentPastSerializer(PatientPastAppointmentSerializer):
+    class Meta(PatientPastAppointmentSerializer.Meta):
+        fields = PatientPastAppointmentSerializer.Meta.fields
+
+
+class TraitementSerializer(serializers.ModelSerializer):
+    medicament_nom = serializers.CharField(source='nom_medicament', read_only=True)
+    rappel = serializers.TimeField(format='%H:%M', required=False, allow_null=True)
+
+    class Meta:
+        model = Traitement
+        fields = [
+            'id',
+            'patient',
+            'nom_medicament',
+            'medicament_nom',
+            'posologie',
+            'duree',
+            'instructions',
+            'rappel',
+            'actif',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['patient', 'created_at', 'updated_at']
 
 
 class DisponibiliteSerializer(serializers.ModelSerializer):

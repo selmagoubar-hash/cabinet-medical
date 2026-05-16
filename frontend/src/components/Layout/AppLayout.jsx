@@ -7,8 +7,16 @@ import Sidebar from './Sidebar';
 import SecurityBanner from './SecurityBanner';
 
 export default function AppLayout({ children, allowedRoles }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, authLoading } = useAuth();
   useSessionTimeout();
+
+  if (authLoading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background text-sm font-semibold text-primary">
+        Vérification de la session...
+      </div>
+    );
+  }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (allowedRoles?.length && user && !allowedRoles.includes(user.role)) {

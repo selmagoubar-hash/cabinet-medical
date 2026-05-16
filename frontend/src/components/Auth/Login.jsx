@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
-import { buildMockUser, useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { clearLoginAttempts, getLoginLockStatus, getPasswordStrength, registerFailedLogin } from '../../utils/security';
 import { recordAuditEvent } from '../../utils/audit';
 
@@ -40,24 +40,23 @@ export default function Login() {
 
     setIsLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-
       if (data.password.toLowerCase().includes('fail')) {
         const status = registerFailedLogin(data.email);
         recordAuditEvent('LOGIN_FAILED', { email: data.email, attempts: status.attempts });
         throw new Error(status.isLocked ? 'Trop de tentatives. Blocage 15 min.' : 'Identifiants incorrects');
       }
 
-      const mockUser = buildMockUser(data.email);
-      login(mockUser, 'mock_jwt_token_careflow');
+      const loggedUser = await login(data);
       clearLoginAttempts(data.email);
       toast.success('Connexion sécurisée réussie');
 
-      if (mockUser.role === 'PATIENT') navigate('/patient');
-      else if (mockUser.role === 'SECRETARY') navigate('/admin');
+      if (loggedUser.role === 'PATIENT') navigate('/patient');
+      else if (loggedUser.role === 'SECRETARY') navigate('/admin');
+      else if (loggedUser.role === 'ADMIN') navigate('/admin');
       else navigate('/dashboard');
     } catch (error) {
-      toast.error(error.message || 'Identifiants incorrects');
+      const message = error?.response?.data?.non_field_errors?.[0] || error?.response?.data?.detail || error.message || 'Identifiants incorrects';
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -65,33 +64,33 @@ export default function Login() {
 
   return (
     <section className="flex min-h-[calc(100vh-8rem)] items-center justify-center bg-background px-4 py-12">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-white shadow-2xl shadow-primary/10 lg:grid-cols-[1fr_1.1fr]">
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-lg border border-border bg-white shadow-2xl shadow-primary/10 lg:grid-cols-[1fr_1.1fr]">
         <div className="hidden bg-primary p-10 text-white lg:block">
           <div className="flex h-full flex-col justify-between">
             <div>
-              <div className="mb-8 inline-flex rounded-2xl bg-white/15 p-3">
+              <div className="mb-8 inline-flex rounded-lg bg-white/15 p-3">
                 <ShieldCheck className="h-9 w-9" />
               </div>
               <h1 className="text-4xl font-bold leading-tight">Accès médical sécurisé</h1>
-              <p className="mt-4 text-white/80">Authentification renforcée, audit local et expiration automatique après 15 minutes d'inactivité.</p>
+              <p className="mt-4 text-white/80">Authentification backend, audit local et expiration automatique après 15 minutes d'inactivité.</p>
             </div>
-            <div className="rounded-2xl bg-white/10 p-5 text-sm text-white/85">
-              Astuce démo: utilisez un email contenant patient, doctor, admin ou sec. Un mot de passe contenant "fail" simule un échec.
+            <div className="rounded-lg bg-white/10 p-5 text-sm text-white/85">
+              Utilisez les comptes créés dans Django. Le champ 2FA reste optionnel tant que la double authentification n’est pas activée.
             </div>
           </div>
         </div>
 
         <div className="p-6 sm:p-10">
           <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Lock className="h-7 w-7" />
             </div>
             <h2 className="text-2xl font-bold text-text-primary">Espace sécurisé</h2>
-            <p className="mt-2 text-sm text-text-secondary">Connexion avec limitation des tentatives et option 2FA.</p>
+            <p className="mt-2 text-sm text-text-secondary">Connexion réelle à l'API. Le 2FA est optionnel pour l’instant.</p>
           </div>
 
           {lockStatus.isLocked && (
-            <div className="mb-5 rounded-xl border border-danger/20 bg-danger/10 p-3 text-sm font-medium text-danger">
+            <div className="mb-5 rounded-md border border-danger/20 bg-danger/10 p-3 text-sm font-medium text-danger">
               Connexion bloquée pour {lockStatus.remainingMinutes} min après 5 essais.
             </div>
           )}
@@ -101,7 +100,7 @@ export default function Login() {
               <label className="mb-1.5 block text-sm font-semibold text-text-primary">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-3.5 h-5 w-5 text-text-secondary" />
-                <input type="email" className="care-input pl-10" placeholder="patient@careflow.ma" {...register('email')} />
+                <input type="email" className="care-input pl-10" placeholder="jean.dupont@example.com" {...register('email')} />
               </div>
               {errors.email && <p className="mt-1 text-xs font-medium text-danger">{errors.email.message}</p>}
             </div>
@@ -131,13 +130,21 @@ export default function Login() {
 
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-text-primary">Code 2FA optionnel</label>
-              <input className="care-input" placeholder="123456" maxLength={6} {...register('twoFactor')} />
+              <input className="care-input" placeholder="Laissez vide si non activé" maxLength={6} {...register('twoFactor')} />
+              <p className="mt-1 text-xs text-text-secondary">2FA = double authentification. Ce code sera demandé seulement quand cette sécurité sera activée sur votre compte.</p>
             </div>
 
             <button type="submit" disabled={isLoading || lockStatus.isLocked} className="care-button-primary w-full">
               {isLoading ? 'Vérification...' : 'Se connecter'}
             </button>
           </form>
+
+          <div className="mt-6 text-center text-sm text-text-secondary">
+            Pas encore de compte ?{' '}
+            <Link to="/register" className="font-semibold text-primary hover:underline">
+              S'inscrire gratuitement
+            </Link>
+          </div>
         </div>
       </div>
     </section>

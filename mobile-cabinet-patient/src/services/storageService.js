@@ -12,15 +12,15 @@ const secureAvailable = async () => {
 
 export const storageService = {
   async setToken(token) {
-    if (await secureAvailable()) return SecureStore.setItemAsync(STORAGE_KEYS.token, token);
+    console.log("💾 Stockage du token sous la clé:", STORAGE_KEYS.token);
     return AsyncStorage.setItem(STORAGE_KEYS.token, token);
   },
   async getToken() {
-    if (await secureAvailable()) return SecureStore.getItemAsync(STORAGE_KEYS.token);
-    return AsyncStorage.getItem(STORAGE_KEYS.token);
+    const token = await AsyncStorage.getItem(STORAGE_KEYS.token);
+    console.log("📖 Récupération du token:", token ? "Présent ✅" : "Absent ❌");
+    return token;
   },
   async clearToken() {
-    if (await secureAvailable()) return SecureStore.deleteItemAsync(STORAGE_KEYS.token);
     return AsyncStorage.removeItem(STORAGE_KEYS.token);
   },
   async setJson(key, value) {

@@ -4,8 +4,11 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, TemplateView, UpdateView
+from django.utils import timezone
+from rest_framework import generics, permissions
 
 from .models import RendezVous
+from .serializers import AppointmentPastSerializer
 from .services import send_appointment_cancellation_email, send_appointment_confirmation_email
 
 
@@ -29,6 +32,21 @@ class RendezVousListView(LoginRequiredMixin, ListView):
         elif user.role == 'patient' and hasattr(user, 'patient_profile'):
             queryset = queryset.filter(patient=user.patient_profile)
         return queryset
+
+
+class PastAppointmentsAPIView(generics.ListAPIView):
+    serializer_class = AppointmentPastSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if not hasattr(user, 'patient_profile'):
+            return RendezVous.objects.none()
+        return (
+            RendezVous.objects.select_related('patient', 'medecin')
+            .filter(patient=user.patient_profile, date_heure__lt=timezone.now())
+            .order_by('-date_heure')
+        )
 
 
 class RendezVousCreateView(LoginRequiredMixin, StaffRequiredMixin, CreateView):

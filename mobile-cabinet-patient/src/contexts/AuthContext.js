@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { STORAGE_KEYS } from '../utils/constants';
-import { api } from '../services/api';
+import { api, setOnUnauthorized } from '../services/api';
 import { storageService } from '../services/storageService';
 
 const AuthContext = createContext(null);
@@ -9,15 +9,38 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const signOut = useCallback(async () => {
+    await storageService.clearSession();
+    setUser(null);
+  }, []);
+
+  const verifySession = useCallback(async () => {
+    const token = await storageService.getToken();
+    const savedUser = await storageService.getJson(STORAGE_KEYS.user);
+
+    if (!token) {
+      await storageService.clearSession();
+      setUser(null);
+      return false;
+    }
+
+    if (savedUser) {
+      setUser(savedUser);
+    }
+
+    return true;
+  }, []);
+
   useEffect(() => {
+    setOnUnauthorized(signOut);
+
     const restore = async () => {
-      const savedUser = await storageService.getJson(STORAGE_KEYS.user);
-      const token = await storageService.getToken();
-      if (savedUser && token) setUser(savedUser);
+      await verifySession();
       setLoading(false);
     };
+
     restore();
-  }, []);
+  }, [signOut, verifySession]);
 
   const signIn = async (credentials) => {
     const payload = await api.auth.login(credentials);
@@ -27,28 +50,28 @@ export const AuthProvider = ({ children }) => {
     return payload.user;
   };
 
-  // AuthContext.js - Modifie la fonction register
-
-const register = async (values) => {
-  try {
-    console.log("📤 Tentative d'inscription avec:", { email: values.email, username: values.username });
+  const register = async (values) => {
     const payload = await api.auth.register(values);
-    console.log("✅ Inscription réussie:", payload);
     await storageService.setToken(payload.token);
     await api.persistUser(payload.user);
     setUser(payload.user);
     return payload.user;
-  } catch (error) {
-    console.log("❌ Erreur dans register():", error.response?.data);
-    throw error; // ← Important: relance l'erreur
-  }
-};
-  const signOut = async () => {
-    await storageService.clearSession();
-    setUser(null);
   };
 
-  const value = useMemo(() => ({ user, loading, isAuthenticated: Boolean(user), signIn, register, signOut, setUser }), [user, loading]);
+  const value = useMemo(
+    () => ({
+      user,
+      loading,
+      isAuthenticated: Boolean(user),
+      signIn,
+      register,
+      signOut,
+      setUser,
+      verifySession,
+    }),
+    [user, loading, signOut, verifySession]
+  );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 

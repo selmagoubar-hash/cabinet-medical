@@ -33,7 +33,15 @@ export default function AppointmentFormScreen({ navigation }) {
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <ToastNotification message={toast} type="error" onHide={() => setToast('')} />
       <Text style={[styles.title, { color: colors.text }]}>Nouveau rendez-vous</Text>
-      <ModalPicker label="Médecin" value={values.medecin} options={doctors.map((d) => ({ value: d.id, label: `Dr. ${d.nom_complet || d.username}` }))} onChange={(medecin) => setValues({ ...values, medecin })} />
+      <ModalPicker 
+        label="Médecin" 
+        value={values.medecin} 
+        options={doctors.map((d) => ({ 
+          value: d.id, 
+          label: `Dr. ${d.first_name} ${d.last_name} - ${d.specialty || 'Généraliste'}` 
+        }))} 
+        onChange={(medecin) => setValues({ ...values, medecin })} 
+      />
       <DateTimePicker value={values.date_heure} onChange={(date_heure) => setValues({ ...values, date_heure })} placeholder="2026-05-20T09:30:00" />
       <TextInput placeholder="Motif" placeholderTextColor={colors.muted} multiline style={[styles.area, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} value={values.motif} onChangeText={(motif) => setValues({ ...values, motif })} />
       <GradientButton title="Enregistrer" loading={loading} onPress={submit} />

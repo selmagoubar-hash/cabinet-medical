@@ -1,42 +1,80 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '../../contexts/ThemeContext';
-import { useLanguage } from '../../contexts/LanguageContext';
-import ModalPicker from '../../components/ui/ModalPicker';
-import { LANGUAGES } from '../../utils/constants';
-import { chatbotService } from '../../services/chatbotService';
-import { speechService } from '../../services/speechService';
+import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 
 export default function ChatbotScreen() {
-  const { colors } = useAppTheme();
-  const { language, setLanguage, t } = useLanguage();
-  const [text, setText] = useState('');
-  const [messages, setMessages] = useState([{ role: 'assistant', content: 'Bonjour, je peux vous aider à comprendre votre traitement.' }]);
-  const send = () => {
-    if (!text.trim()) return;
-    const answer = chatbotService.answer(text, { language, history: messages });
-    setMessages([...messages, { role: 'user', content: text }, { role: 'assistant', content: answer.text }]);
-    setLanguage(answer.language);
-    setText('');
+  const [messages, setMessages] = useState([
+    { id: 1, text: "Bonjour ! Je suis votre assistant Docdially. Comment puis-je vous aider aujourd'hui ?", isUser: false }
+  ]);
+  const [input, setInput] = useState('');
+
+  const sendMessage = () => {
+    if (!input.trim()) return;
+    
+    const userMsg = { id: Date.now(), text: input, isUser: true };
+    setMessages(prev => [...prev, userMsg]);
+    setInput('');
+
+    // Simulation réponse
+    setTimeout(() => {
+      const botMsg = { 
+        id: Date.now() + 1, 
+        text: "Je transmets votre question à notre équipe médicale. En attendant, n'hésitez pas à consulter vos derniers soins dans l'onglet 'Soins'.", 
+        isUser: false 
+      };
+      setMessages(prev => [...prev, botMsg]);
+    }, 1000);
   };
-  const voice = async () => {
-    const result = await speechService.startListening();
-    if (result.message) setMessages([...messages, { role: 'assistant', content: result.message }]);
-  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={styles.top}><ModalPicker label="Langue" value={language} options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))} onChange={setLanguage} /></View>
-      <ScrollView contentContainerStyle={styles.messages}>
-        {messages.map((msg, index) => <View key={index} style={[styles.bubble, { alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', backgroundColor: msg.role === 'user' ? colors.primary : colors.card }]}><Text style={{ color: msg.role === 'user' ? '#fff' : colors.text }}>{msg.content}</Text></View>)}
-      </ScrollView>
-      <View style={[styles.inputRow, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
-        <Pressable onPress={voice}><Ionicons name="mic-outline" size={24} color={colors.primary} /></Pressable>
-        <TextInput value={text} onChangeText={setText} placeholder={t('chatbotPlaceholder')} placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text }]} />
-        <Pressable onPress={send}><Ionicons name="send" size={24} color={colors.primary} /></Pressable>
+    <KeyboardAvoidingView 
+      style={styles.container} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <View style={styles.header}>
+        <Text style={styles.title}>🤖 Assistant Médical</Text>
       </View>
-    </View>
+
+      <FlatList
+        data={messages}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={{ padding: 20 }}
+        renderItem={({ item }) => (
+          <View style={[styles.bubble, item.isUser ? styles.userBubble : styles.botBubble]}>
+            <Text style={[styles.msgText, item.isUser ? styles.userText : styles.botText]}>
+              {item.text}
+            </Text>
+          </View>
+        )}
+      />
+
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.input}
+          placeholder="Posez votre question..."
+          value={input}
+          onChangeText={setInput}
+        />
+        <TouchableOpacity style={styles.sendBtn} onPress={sendMessage}>
+          <Text style={styles.sendEmoji}>🚀</Text>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({ top: { padding: 16, paddingTop: 54 }, messages: { padding: 16, gap: 10 }, bubble: { maxWidth: '86%', padding: 12, borderRadius: 8 }, inputRow: { minHeight: 64, borderTopWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 }, input: { flex: 1, minHeight: 44 } });
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: { padding: 25, paddingTop: 60, backgroundColor: '#FFF' },
+  title: { fontSize: 24, fontWeight: 'bold', color: '#1E293B' },
+  bubble: { padding: 15, borderRadius: 20, marginBottom: 10, maxWidth: '80%' },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: '#3B82F6' },
+  botBubble: { alignSelf: 'flex-start', backgroundColor: '#FFF', borderBottomLeftRadius: 0 },
+  msgText: { fontSize: 14 },
+  userText: { color: '#FFF' },
+  botText: { color: '#1E293B' },
+  inputContainer: { flexDirection: 'row', padding: 15, backgroundColor: '#FFF', alignItems: 'center' },
+  input: { flex: 1, backgroundColor: '#F1F5F9', borderRadius: 25, paddingHorizontal: 20, height: 45 },
+  sendBtn: { marginLeft: 10, backgroundColor: '#3B82F6', width: 45, height: 45, borderRadius: 25, justifyContent: 'center', alignItems: 'center' },
+  sendEmoji: { fontSize: 20 }
+});

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Patient
+from .models import Patient, Traitement
 
 @admin.register(Patient)
 class PatientAdmin(admin.ModelAdmin):
@@ -23,3 +23,10 @@ class PatientAdmin(admin.ModelAdmin):
             'classes': ('collapse',)
         }),
     )
+
+
+@admin.register(Traitement)
+class TraitementAdmin(admin.ModelAdmin):
+    list_display = ('patient', 'nom_medicament', 'posologie', 'duree', 'rappel', 'actif', 'created_at')
+    list_filter = ('actif', 'created_at')
+    search_fields = ('patient__first_name', 'patient__last_name', 'nom_medicament')

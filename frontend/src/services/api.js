@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8000/api';
+import { BASE_URL } from '../utils/constants';
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -61,6 +60,13 @@ export const consultationApi = {
 export const billingApi = {
   invoices: (params) => apiPrivate.get('/factures/', { params }),
   pay: (id, payload = {}) => apiPrivate.post(`/factures/${id}/pay/`, payload),
+  stats: () => apiPrivate.get('/billing/stats/'),
+};
+
+export const adminApi = {
+  users: () => apiPrivate.get('/users/'),
+  auditLogs: () => apiPrivate.get('/audit-logs/'),
+  manageUser: (id, payload) => apiPrivate.patch(`/users/${id}/`, payload),
 };
 
 export const dashboardApi = {
@@ -80,6 +86,7 @@ apiPrivate.interceptors.response.use(
       // Gérer le refresh token ou forcer la déconnexion
       localStorage.removeItem('careflow_token');
       localStorage.removeItem('careflow_user');
+      localStorage.removeItem('user');
       window.location.href = '/login';
     }
     return Promise.reject(error);

@@ -26,6 +26,8 @@ def _object_doctor(obj):
         return getattr(obj.consultation, 'medecin', None)
     if hasattr(obj, 'rendezvous'):
         return getattr(obj.rendezvous, 'medecin', None)
+    if obj.__class__.__name__ == 'Patient':
+        return None
     return None
 
 
@@ -40,6 +42,7 @@ class IsOwnerOrStaff(permissions.BasePermission):
 
     appointment_models = {'RendezVous', 'Disponibilite'}
     billing_models = {'Facture', 'Paiement'}
+    secretary_models = {'RendezVous', 'Disponibilite', 'Facture', 'Paiement', 'Patient'}
 
     def has_permission(self, request, view):
         user = request.user
@@ -50,8 +53,8 @@ class IsOwnerOrStaff(permissions.BasePermission):
         if _role(user) == 'secretaire':
             model = getattr(getattr(view, 'queryset', None), 'model', None)
             model_name = getattr(model, '__name__', '')
-            return model_name in self.appointment_models | self.billing_models or view.basename in {
-                'rendez-vous', 'factures', 'disponibilites'
+            return model_name in self.secretary_models or view.basename in {
+                'rendez-vous', 'facture', 'disponibilites', 'patients'
             }
         return _role(user) in {'patient', 'medecin'}
 
@@ -63,7 +66,7 @@ class IsOwnerOrStaff(permissions.BasePermission):
 
         model_name = obj.__class__.__name__
         if role == 'secretaire':
-            return model_name in self.appointment_models | self.billing_models
+            return model_name in self.secretary_models
 
         if role == 'patient':
             patient = _object_patient(obj)
@@ -71,6 +74,12 @@ class IsOwnerOrStaff(permissions.BasePermission):
 
         if role == 'medecin':
             doctor = _object_doctor(obj)
-            return doctor == user
+            if doctor == user:
+                return True
+            if model_name == 'Patient':
+                return (
+                    obj.rendezvous.filter(medecin=user).exists()
+                    or obj.consultations.filter(medecin=user).exists()
+                )
 
         return False

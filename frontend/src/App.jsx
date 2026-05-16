@@ -8,6 +8,7 @@ import Footer from './components/Layout/Footer';
 import AppLayout from './components/Layout/AppLayout';
 import Landing from './components/Pages/Landing';
 import Login from './components/Auth/Login';
+import Register from './components/Auth/Register';
 import PatientDashboard from './components/Dashboard/PatientDashboard';
 import DoctorDashboard from './components/Dashboard/DoctorDashboard';
 import AdminDashboard from './components/Dashboard/AdminDashboard';
@@ -59,6 +60,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<PublicLayout><Landing /></PublicLayout>} />
       <Route path="/login" element={<PublicLayout><Login /></PublicLayout>} />
+      <Route path="/register" element={<PublicLayout><Register /></PublicLayout>} />
 
       <Route path="/patient" element={<Protected roles={['PATIENT']}><PatientDashboard /></Protected>} />
       <Route path="/patient/appointments" element={<Protected roles={['PATIENT']}><AppointmentList patientMode /></Protected>} />

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .api.views import PatientTraitementListAPIView, RendezVousViewSet
 
 app_name = 'appointments'
 
@@ -12,4 +13,6 @@ urlpatterns = [
     path('calendar/', views.RendezVousCalendarView.as_view(), name='calendar'),
     path('<int:pk>/confirm/', views.confirm_rendezvous, name='confirm'),
     path('<int:pk>/cancel/', views.cancel_rendezvous, name='cancel'),
+    path('mobile/patient/appointments/past/', RendezVousViewSet.as_view({'get': 'past'}), name='mobile_past_appointments'),
+    path('patient/traitements/', PatientTraitementListAPIView.as_view(), name='patient_traitements'),
 ]

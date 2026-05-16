@@ -64,6 +64,24 @@ class ConsultationViewSet(viewsets.ModelViewSet):
         reponse = MedicalChatbotService.ask_question(question, ordonnance)
         return Response({'question': question, 'reponse': reponse, 'answer': reponse})
 
+    @action(detail=False, methods=['get'], url_path='latest')
+    def latest(self, request):
+        user = request.user
+        
+        if user.role == 'admin':
+            latest = Consultation.objects.all().order_by('-date').first()
+        elif hasattr(user, 'patient_profile'):
+            latest = Consultation.objects.filter(
+                patient=user.patient_profile
+            ).order_by('-date').first()
+        else:
+            return Response({'detail': 'Accès refusé : Profil patient non trouvé'}, status=status.HTTP_403_FORBIDDEN)
+        
+        if not latest:
+            return Response({'detail': 'Aucune consultation trouvée'}, status=status.HTTP_404_NOT_FOUND)
+            
+        return Response(self.get_serializer(latest).data)
+
 
 class MedicamentViewSet(viewsets.ModelViewSet):
     queryset = Medicament.objects.all().order_by('nom')
